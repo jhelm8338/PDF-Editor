@@ -1,0 +1,1232 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Leafmark PDF Editor</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f6f4ee;
+      --ink: #1c2522;
+      --muted: #69736d;
+      --line: #d8d6cd;
+      --panel: #ffffff;
+      --panel-2: #ece8dc;
+      --accent: #28785d;
+      --accent-2: #bd3455;
+      --warn: #a9631e;
+      --shadow: 0 18px 48px rgba(37, 43, 38, 0.16);
+      --radius: 8px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    button, input, select {
+      font: inherit;
+    }
+
+    button {
+      min-height: 38px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--panel);
+      color: var(--ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 8px 11px;
+      cursor: pointer;
+    }
+
+    button:hover { border-color: #aeb8b1; }
+    button:disabled { opacity: 0.42; cursor: not-allowed; }
+    button.active {
+      background: #e1f0e9;
+      border-color: var(--accent);
+      color: #0f533e;
+    }
+
+    input[type="color"] {
+      width: 38px;
+      height: 38px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 3px;
+      background: var(--panel);
+    }
+
+    select, input[type="number"], input[type="text"] {
+      min-height: 38px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--panel);
+      color: var(--ink);
+      padding: 7px 9px;
+    }
+
+    .app {
+      height: 100vh;
+      display: grid;
+      grid-template-rows: auto 1fr;
+    }
+
+    .topbar {
+      display: grid;
+      grid-template-columns: minmax(170px, 260px) 1fr auto;
+      gap: 12px;
+      align-items: center;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.86);
+      backdrop-filter: blur(18px);
+      z-index: 5;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--radius);
+      display: grid;
+      place-items: center;
+      background: #1f6b55;
+      color: white;
+      flex: 0 0 auto;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 17px;
+      line-height: 1.1;
+    }
+
+    .file-name {
+      color: var(--muted);
+      font-size: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .tool-group {
+      display: inline-flex;
+      gap: 5px;
+      align-items: center;
+      padding: 4px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #faf9f5;
+    }
+
+    .icon-btn {
+      width: 38px;
+      padding: 0;
+    }
+
+    .export-btn {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: white;
+      font-weight: 700;
+    }
+
+    .workspace {
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 220px minmax(0, 1fr) 290px;
+    }
+
+    aside {
+      min-height: 0;
+      overflow: auto;
+      background: #fbfaf7;
+      border-right: 1px solid var(--line);
+      padding: 12px;
+    }
+
+    .right {
+      border-right: 0;
+      border-left: 1px solid var(--line);
+    }
+
+    .panel-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      margin: 4px 0 10px;
+    }
+
+    .thumbs {
+      display: grid;
+      gap: 10px;
+    }
+
+    .thumb {
+      display: grid;
+      grid-template-columns: 42px 1fr auto;
+      gap: 9px;
+      align-items: center;
+      padding: 8px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: white;
+      cursor: pointer;
+    }
+
+    .thumb.active {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(40, 120, 93, 0.16);
+    }
+
+    .thumb.deleted {
+      opacity: 0.48;
+    }
+
+    .thumb-canvas {
+      width: 42px;
+      height: 56px;
+      object-fit: contain;
+      background: #e7e5dc;
+      border-radius: 5px;
+    }
+
+    .thumb-title {
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .thumb-meta {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .page-actions {
+      display: grid;
+      gap: 4px;
+    }
+
+    .page-actions button {
+      min-height: 26px;
+      width: 28px;
+      padding: 0;
+    }
+
+    main {
+      min-width: 0;
+      min-height: 0;
+      overflow: auto;
+      display: grid;
+      place-items: start center;
+      padding: 24px;
+      background:
+        linear-gradient(45deg, rgba(31, 107, 85, 0.05) 25%, transparent 25%),
+        linear-gradient(-45deg, rgba(31, 107, 85, 0.05) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, rgba(31, 107, 85, 0.05) 75%),
+        linear-gradient(-45deg, transparent 75%, rgba(31, 107, 85, 0.05) 75%);
+      background-size: 28px 28px;
+      background-position: 0 0, 0 14px, 14px -14px, -14px 0;
+    }
+
+    .dropzone {
+      width: min(760px, 100%);
+      min-height: 440px;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      border: 2px dashed #b9b7ad;
+      border-radius: var(--radius);
+      background: rgba(255, 255, 255, 0.8);
+      box-shadow: var(--shadow);
+      padding: 38px;
+    }
+
+    .dropzone.dragging {
+      border-color: var(--accent);
+      background: #eef7f2;
+    }
+
+    .drop-card {
+      display: grid;
+      gap: 14px;
+      justify-items: center;
+      max-width: 440px;
+    }
+
+    .drop-icon {
+      width: 72px;
+      height: 72px;
+      display: grid;
+      place-items: center;
+      border-radius: 18px;
+      background: #e1f0e9;
+      color: var(--accent);
+    }
+
+    .drop-card h2 {
+      margin: 0;
+      font-size: 28px;
+    }
+
+    .drop-card p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .editor-stage {
+      display: none;
+      position: relative;
+      transform-origin: top center;
+      box-shadow: var(--shadow);
+      background: white;
+    }
+
+    .editor-stage.ready {
+      display: block;
+    }
+
+    #page-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    #overlay {
+      position: absolute;
+      inset: 0;
+      touch-action: none;
+      overflow: visible;
+      cursor: crosshair;
+    }
+
+    .annotation {
+      position: absolute;
+      border: 1px solid transparent;
+      user-select: none;
+    }
+
+    .annotation.selected {
+      outline: 2px solid var(--accent-2);
+      outline-offset: 2px;
+    }
+
+    .annotation.text {
+      min-width: 60px;
+      min-height: 22px;
+      padding: 2px 4px;
+      background: rgba(255, 255, 255, 0.01);
+      white-space: pre-wrap;
+      cursor: move;
+    }
+
+    .annotation.text:focus {
+      outline: 2px solid var(--accent);
+      background: rgba(255, 255, 255, 0.78);
+    }
+
+    .annotation.rect {
+      cursor: move;
+    }
+
+    .annotation.path {
+      pointer-events: auto;
+    }
+
+    .side-stack {
+      display: grid;
+      gap: 14px;
+    }
+
+    .control {
+      display: grid;
+      gap: 7px;
+    }
+
+    .control label {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .row > input[type="range"] {
+      min-width: 130px;
+      flex: 1;
+    }
+
+    .status {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+      padding: 10px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: white;
+    }
+
+    .ann-list {
+      display: grid;
+      gap: 8px;
+    }
+
+    .ann-item {
+      width: 100%;
+      justify-content: flex-start;
+      background: white;
+      font-size: 13px;
+    }
+
+    .hidden-input { display: none; }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+    }
+
+    @media (max-width: 980px) {
+      .topbar {
+        grid-template-columns: 1fr;
+      }
+
+      .toolbar {
+        justify-content: flex-start;
+      }
+
+      .workspace {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto 1fr auto;
+      }
+
+      aside {
+        max-height: 180px;
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .right {
+        max-height: 260px;
+        border-left: 0;
+        border-top: 1px solid var(--line);
+      }
+
+      .thumbs {
+        grid-auto-flow: column;
+        grid-auto-columns: 180px;
+        overflow-x: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark"><i data-lucide="file-pen-line"></i></div>
+        <div>
+          <h1>Leafmark PDF Editor</h1>
+          <div class="file-name" id="file-name">No document loaded</div>
+        </div>
+      </div>
+
+      <div class="toolbar" aria-label="PDF editing tools">
+        <div class="tool-group">
+          <button class="icon-btn active" data-tool="select" title="Select"><i data-lucide="mouse-pointer-2"></i><span class="sr-only">Select</span></button>
+          <button class="icon-btn" data-tool="text" title="Text"><i data-lucide="type"></i><span class="sr-only">Text</span></button>
+          <button class="icon-btn" data-tool="pen" title="Pen"><i data-lucide="pencil"></i><span class="sr-only">Pen</span></button>
+          <button class="icon-btn" data-tool="highlight" title="Highlight"><i data-lucide="highlighter"></i><span class="sr-only">Highlight</span></button>
+          <button class="icon-btn" data-tool="box" title="Box"><i data-lucide="square"></i><span class="sr-only">Box</span></button>
+          <button class="icon-btn" data-tool="redact" title="Redact"><i data-lucide="scan-line"></i><span class="sr-only">Redact</span></button>
+        </div>
+        <div class="tool-group">
+          <button class="icon-btn" id="zoom-out" title="Zoom out"><i data-lucide="zoom-out"></i><span class="sr-only">Zoom out</span></button>
+          <select id="zoom" aria-label="Zoom">
+            <option value="0.75">75%</option>
+            <option value="1" selected>100%</option>
+            <option value="1.25">125%</option>
+            <option value="1.5">150%</option>
+            <option value="2">200%</option>
+          </select>
+          <button class="icon-btn" id="zoom-in" title="Zoom in"><i data-lucide="zoom-in"></i><span class="sr-only">Zoom in</span></button>
+        </div>
+        <div class="tool-group">
+          <button class="icon-btn" id="undo" title="Undo"><i data-lucide="undo-2"></i><span class="sr-only">Undo</span></button>
+          <button class="icon-btn" id="delete-selected" title="Delete selected"><i data-lucide="trash-2"></i><span class="sr-only">Delete selected</span></button>
+          <button class="icon-btn" id="clear-page" title="Clear page"><i data-lucide="eraser"></i><span class="sr-only">Clear page</span></button>
+        </div>
+      </div>
+
+      <div class="row">
+        <button id="open-file"><i data-lucide="folder-open"></i>Open</button>
+        <button id="export-pdf" class="export-btn" disabled><i data-lucide="download"></i>Export</button>
+        <input id="file-input" class="hidden-input" type="file" accept="application/pdf" />
+      </div>
+    </header>
+
+    <div class="workspace">
+      <aside>
+        <div class="panel-title">
+          <span>Pages</span>
+          <span id="page-count">0</span>
+        </div>
+        <div class="thumbs" id="thumbs"></div>
+      </aside>
+
+      <main id="main">
+        <section class="dropzone" id="dropzone">
+          <div class="drop-card">
+            <div class="drop-icon"><i data-lucide="upload-cloud"></i></div>
+            <h2>Open a PDF</h2>
+            <p>Edit text overlays, sketch notes, mark highlights, draw boxes, redact areas, reorganize pages, then export a fresh PDF.</p>
+            <button id="drop-open"><i data-lucide="folder-open"></i>Choose PDF</button>
+          </div>
+        </section>
+        <section class="editor-stage" id="stage" aria-label="PDF page editor">
+          <canvas id="page-canvas"></canvas>
+          <div id="overlay"></div>
+        </section>
+      </main>
+
+      <aside class="right">
+        <div class="side-stack">
+          <div>
+            <div class="panel-title">Style</div>
+            <div class="control">
+              <label for="color">Color</label>
+              <div class="row">
+                <input id="color" type="color" value="#1c2522" />
+                <button class="icon-btn" data-color="#1c2522" title="Black swatch"><i data-lucide="circle"></i></button>
+                <button class="icon-btn" data-color="#bd3455" title="Red swatch"><i data-lucide="circle"></i></button>
+                <button class="icon-btn" data-color="#28785d" title="Green swatch"><i data-lucide="circle"></i></button>
+                <button class="icon-btn" data-color="#f3d548" title="Yellow swatch"><i data-lucide="circle"></i></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="control">
+            <label for="font-size">Text size</label>
+            <input id="font-size" type="number" min="8" max="96" value="18" />
+          </div>
+
+          <div class="control">
+            <label for="stroke-width">Stroke width</label>
+            <div class="row">
+              <input id="stroke-width" type="range" min="1" max="18" value="3" />
+              <span id="stroke-label">3</span>
+            </div>
+          </div>
+
+          <div>
+            <div class="panel-title">Page</div>
+            <div class="row">
+              <button id="rotate-page"><i data-lucide="rotate-cw"></i>Rotate</button>
+              <button id="toggle-delete"><i data-lucide="file-x"></i>Delete</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="panel-title">Annotations</div>
+            <div class="ann-list" id="ann-list"></div>
+          </div>
+
+          <div class="status" id="status">Ready.</div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <script type="module">
+    import * as pdfjsLib from "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.mjs";
+    import { PDFDocument, StandardFonts, rgb, degrees } from "https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm";
+
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.mjs";
+    lucide.createIcons();
+
+    const state = {
+      fileName: "",
+      bytes: null,
+      pdf: null,
+      page: 1,
+      scale: 1,
+      tool: "select",
+      annotations: {},
+      pageOrder: [],
+      pageRotations: {},
+      deletedPages: new Set(),
+      selectedId: "",
+      drawing: null,
+      history: []
+    };
+
+    const els = {
+      fileInput: document.getElementById("file-input"),
+      openFile: document.getElementById("open-file"),
+      dropOpen: document.getElementById("drop-open"),
+      exportPdf: document.getElementById("export-pdf"),
+      fileName: document.getElementById("file-name"),
+      pageCount: document.getElementById("page-count"),
+      thumbs: document.getElementById("thumbs"),
+      dropzone: document.getElementById("dropzone"),
+      stage: document.getElementById("stage"),
+      canvas: document.getElementById("page-canvas"),
+      overlay: document.getElementById("overlay"),
+      zoom: document.getElementById("zoom"),
+      zoomIn: document.getElementById("zoom-in"),
+      zoomOut: document.getElementById("zoom-out"),
+      undo: document.getElementById("undo"),
+      deleteSelected: document.getElementById("delete-selected"),
+      clearPage: document.getElementById("clear-page"),
+      color: document.getElementById("color"),
+      fontSize: document.getElementById("font-size"),
+      strokeWidth: document.getElementById("stroke-width"),
+      strokeLabel: document.getElementById("stroke-label"),
+      rotatePage: document.getElementById("rotate-page"),
+      toggleDelete: document.getElementById("toggle-delete"),
+      annList: document.getElementById("ann-list"),
+      status: document.getElementById("status")
+    };
+
+    function uid() {
+      return crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2);
+    }
+
+    function setStatus(message) {
+      els.status.textContent = message;
+    }
+
+    function pageAnnotations(page = state.page) {
+      state.annotations[page] ||= [];
+      return state.annotations[page];
+    }
+
+    function currentStyle() {
+      return {
+        color: els.color.value,
+        fontSize: Number(els.fontSize.value) || 18,
+        strokeWidth: Number(els.strokeWidth.value) || 3
+      };
+    }
+
+    function saveHistory() {
+      state.history.push(JSON.stringify({
+        annotations: state.annotations,
+        pageOrder: state.pageOrder,
+        pageRotations: state.pageRotations,
+        deletedPages: Array.from(state.deletedPages)
+      }));
+      if (state.history.length > 60) state.history.shift();
+    }
+
+    function restoreHistory() {
+      const raw = state.history.pop();
+      if (!raw) return;
+      const snapshot = JSON.parse(raw);
+      state.annotations = snapshot.annotations || {};
+      state.pageOrder = snapshot.pageOrder || state.pageOrder;
+      state.pageRotations = snapshot.pageRotations || {};
+      state.deletedPages = new Set(snapshot.deletedPages || []);
+      state.selectedId = "";
+      renderThumbs();
+      renderPage();
+    }
+
+    async function loadPdf(file) {
+      const bytes = await file.arrayBuffer();
+      state.fileName = file.name;
+      state.bytes = bytes;
+      state.pdf = await pdfjsLib.getDocument({ data: bytes.slice(0) }).promise;
+      state.page = 1;
+      state.annotations = {};
+      state.pageOrder = Array.from({ length: state.pdf.numPages }, (_, index) => index + 1);
+      state.pageRotations = {};
+      state.deletedPages = new Set();
+      state.selectedId = "";
+      state.history = [];
+      els.fileName.textContent = file.name;
+      els.pageCount.textContent = `${state.pdf.numPages}`;
+      els.dropzone.style.display = "none";
+      els.stage.classList.add("ready");
+      els.exportPdf.disabled = false;
+      await renderThumbs();
+      await renderPage();
+      setStatus(`Loaded ${file.name}`);
+    }
+
+    async function renderPage() {
+      if (!state.pdf) return;
+      const page = await state.pdf.getPage(state.page);
+      const rotation = state.pageRotations[state.page] || 0;
+      const viewport = page.getViewport({ scale: state.scale, rotation });
+      const outputScale = window.devicePixelRatio || 1;
+      const canvas = els.canvas;
+      const context = canvas.getContext("2d");
+      canvas.width = Math.floor(viewport.width * outputScale);
+      canvas.height = Math.floor(viewport.height * outputScale);
+      canvas.style.width = `${viewport.width}px`;
+      canvas.style.height = `${viewport.height}px`;
+      els.stage.style.width = `${viewport.width}px`;
+      els.stage.style.height = `${viewport.height}px`;
+      els.overlay.style.width = `${viewport.width}px`;
+      els.overlay.style.height = `${viewport.height}px`;
+      context.setTransform(outputScale, 0, 0, outputScale, 0, 0);
+      await page.render({ canvasContext: context, viewport }).promise;
+      renderAnnotations();
+      renderThumbsActive();
+    }
+
+    async function renderThumbs() {
+      els.thumbs.innerHTML = "";
+      if (!state.pdf) return;
+      for (const pageNumber of state.pageOrder) {
+        const page = await state.pdf.getPage(pageNumber);
+        const viewport = page.getViewport({ scale: 0.12, rotation: state.pageRotations[pageNumber] || 0 });
+        const canvas = document.createElement("canvas");
+        canvas.className = "thumb-canvas";
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
+
+        const item = document.createElement("div");
+        item.className = "thumb";
+        item.dataset.page = pageNumber;
+        if (state.deletedPages.has(pageNumber)) item.classList.add("deleted");
+        item.innerHTML = `
+          <div></div>
+          <div>
+            <div class="thumb-title">Page ${pageNumber}</div>
+            <div class="thumb-meta">${state.deletedPages.has(pageNumber) ? "Skipped on export" : `${pageAnnotations(pageNumber).length} edits`}</div>
+          </div>
+          <div class="page-actions">
+            <button title="Move up" data-action="up"><i data-lucide="chevron-up"></i></button>
+            <button title="Move down" data-action="down"><i data-lucide="chevron-down"></i></button>
+          </div>
+        `;
+        item.firstElementChild.replaceWith(canvas);
+        item.addEventListener("click", (event) => {
+          const action = event.target.closest("button")?.dataset.action;
+          if (action) {
+            event.stopPropagation();
+            movePage(pageNumber, action === "up" ? -1 : 1);
+            return;
+          }
+          state.page = pageNumber;
+          state.selectedId = "";
+          renderPage();
+        });
+        els.thumbs.appendChild(item);
+      }
+      lucide.createIcons();
+      renderThumbsActive();
+    }
+
+    function renderThumbsActive() {
+      els.thumbs.querySelectorAll(".thumb").forEach((thumb) => {
+        thumb.classList.toggle("active", Number(thumb.dataset.page) === state.page);
+      });
+      els.toggleDelete.classList.toggle("active", state.deletedPages.has(state.page));
+    }
+
+    function renderAnnotations() {
+      els.overlay.innerHTML = "";
+      pageAnnotations().forEach((ann) => {
+        if (ann.type === "text") renderTextAnnotation(ann);
+        if (ann.type === "rect") renderRectAnnotation(ann);
+        if (ann.type === "path") renderPathAnnotation(ann);
+      });
+      renderAnnotationList();
+    }
+
+    function renderTextAnnotation(ann) {
+      const node = document.createElement("div");
+      node.className = "annotation text";
+      node.contentEditable = "true";
+      node.dataset.id = ann.id;
+      node.style.left = `${ann.x * state.scale}px`;
+      node.style.top = `${ann.y * state.scale}px`;
+      node.style.color = ann.color;
+      node.style.fontSize = `${ann.fontSize * state.scale}px`;
+      node.style.lineHeight = "1.2";
+      node.textContent = ann.text;
+      if (ann.id === state.selectedId) node.classList.add("selected");
+      node.addEventListener("input", () => {
+        ann.text = node.textContent || "";
+        renderAnnotationList();
+      });
+      wireMovable(node, ann);
+      els.overlay.appendChild(node);
+      if (ann.focus) {
+        ann.focus = false;
+        setTimeout(() => {
+          node.focus();
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          const selection = window.getSelection();
+          selection.removeAllRanges();
+          selection.addRange(range);
+        });
+      }
+    }
+
+    function renderRectAnnotation(ann) {
+      const node = document.createElement("div");
+      node.className = "annotation rect";
+      node.dataset.id = ann.id;
+      node.style.left = `${Math.min(ann.x, ann.x2) * state.scale}px`;
+      node.style.top = `${Math.min(ann.y, ann.y2) * state.scale}px`;
+      node.style.width = `${Math.abs(ann.x2 - ann.x) * state.scale}px`;
+      node.style.height = `${Math.abs(ann.y2 - ann.y) * state.scale}px`;
+      node.style.borderColor = ann.typeName === "box" ? ann.color : "transparent";
+      node.style.borderWidth = `${Math.max(1, ann.strokeWidth * state.scale)}px`;
+      node.style.background = ann.typeName === "highlight" ? hexToRgba(ann.color, 0.32) : ann.typeName === "redact" ? "#000" : "transparent";
+      if (ann.id === state.selectedId) node.classList.add("selected");
+      wireMovable(node, ann);
+      els.overlay.appendChild(node);
+    }
+
+    function renderPathAnnotation(ann) {
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.classList.add("annotation", "path");
+      svg.dataset.id = ann.id;
+      svg.style.left = "0";
+      svg.style.top = "0";
+      svg.style.width = "100%";
+      svg.style.height = "100%";
+      svg.setAttribute("viewBox", `0 0 ${els.overlay.clientWidth} ${els.overlay.clientHeight}`);
+      const poly = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+      poly.setAttribute("points", ann.points.map((point) => `${point.x * state.scale},${point.y * state.scale}`).join(" "));
+      poly.setAttribute("fill", "none");
+      poly.setAttribute("stroke", ann.color);
+      poly.setAttribute("stroke-linecap", "round");
+      poly.setAttribute("stroke-linejoin", "round");
+      poly.setAttribute("stroke-width", `${ann.strokeWidth * state.scale}`);
+      svg.appendChild(poly);
+      svg.addEventListener("pointerdown", (event) => {
+        event.stopPropagation();
+        selectAnnotation(ann.id);
+      });
+      if (ann.id === state.selectedId) {
+        poly.setAttribute("filter", "drop-shadow(0 0 3px #bd3455)");
+      }
+      els.overlay.appendChild(svg);
+    }
+
+    function renderAnnotationList() {
+      const annotations = pageAnnotations();
+      els.annList.innerHTML = annotations.length
+        ? ""
+        : `<div class="status">No edits on this page.</div>`;
+      annotations.forEach((ann, index) => {
+        const label = ann.type === "text" ? `Text: ${(ann.text || "").slice(0, 18) || "empty"}` : `${ann.typeName || ann.type} ${index + 1}`;
+        const button = document.createElement("button");
+        button.className = "ann-item";
+        button.textContent = label;
+        button.addEventListener("click", () => selectAnnotation(ann.id));
+        els.annList.appendChild(button);
+      });
+    }
+
+    function selectAnnotation(id) {
+      state.selectedId = id;
+      renderAnnotations();
+    }
+
+    function addText(x, y) {
+      saveHistory();
+      const style = currentStyle();
+      pageAnnotations().push({
+        id: uid(),
+        type: "text",
+        x,
+        y,
+        text: "Text",
+        color: style.color,
+        fontSize: style.fontSize,
+        focus: true
+      });
+      state.selectedId = pageAnnotations().at(-1).id;
+      renderAnnotations();
+    }
+
+    function beginRect(x, y, typeName) {
+      saveHistory();
+      const style = currentStyle();
+      const ann = {
+        id: uid(),
+        type: "rect",
+        typeName,
+        x,
+        y,
+        x2: x + 1,
+        y2: y + 1,
+        color: typeName === "redact" ? "#000000" : style.color,
+        strokeWidth: style.strokeWidth
+      };
+      pageAnnotations().push(ann);
+      state.drawing = ann;
+    }
+
+    function beginPath(x, y) {
+      saveHistory();
+      const style = currentStyle();
+      const ann = {
+        id: uid(),
+        type: "path",
+        points: [{ x, y }],
+        color: style.color,
+        strokeWidth: style.strokeWidth
+      };
+      pageAnnotations().push(ann);
+      state.drawing = ann;
+    }
+
+    function eventPoint(event) {
+      const rect = els.overlay.getBoundingClientRect();
+      return {
+        x: (event.clientX - rect.left) / state.scale,
+        y: (event.clientY - rect.top) / state.scale
+      };
+    }
+
+    function wireMovable(node, ann) {
+      node.addEventListener("pointerdown", (event) => {
+        if (state.tool !== "select") return;
+        event.stopPropagation();
+        selectAnnotation(ann.id);
+        const start = eventPoint(event);
+        const origin = { x: ann.x, y: ann.y, x2: ann.x2, y2: ann.y2 };
+        saveHistory();
+        node.setPointerCapture(event.pointerId);
+        node.onpointermove = (moveEvent) => {
+          const now = eventPoint(moveEvent);
+          const dx = now.x - start.x;
+          const dy = now.y - start.y;
+          ann.x = origin.x + dx;
+          ann.y = origin.y + dy;
+          if (ann.type === "rect") {
+            ann.x2 = origin.x2 + dx;
+            ann.y2 = origin.y2 + dy;
+            node.style.left = `${Math.min(ann.x, ann.x2) * state.scale}px`;
+            node.style.top = `${Math.min(ann.y, ann.y2) * state.scale}px`;
+          } else {
+            node.style.left = `${ann.x * state.scale}px`;
+            node.style.top = `${ann.y * state.scale}px`;
+          }
+        };
+        node.onpointerup = () => {
+          node.onpointermove = null;
+          node.onpointerup = null;
+          renderAnnotations();
+        };
+      });
+    }
+
+    function movePage(pageNumber, direction) {
+      const index = state.pageOrder.indexOf(pageNumber);
+      const next = index + direction;
+      if (next < 0 || next >= state.pageOrder.length) return;
+      saveHistory();
+      [state.pageOrder[index], state.pageOrder[next]] = [state.pageOrder[next], state.pageOrder[index]];
+      renderThumbs();
+    }
+
+    function setTool(tool) {
+      state.tool = tool;
+      document.querySelectorAll("[data-tool]").forEach((button) => {
+        button.classList.toggle("active", button.dataset.tool === tool);
+      });
+      els.overlay.style.cursor = tool === "select" ? "default" : "crosshair";
+      setStatus(`${tool[0].toUpperCase()}${tool.slice(1)} tool selected.`);
+    }
+
+    function hexToRgb(hex) {
+      const clean = hex.replace("#", "");
+      const value = parseInt(clean.length === 3 ? clean.split("").map((x) => x + x).join("") : clean, 16);
+      return {
+        r: ((value >> 16) & 255) / 255,
+        g: ((value >> 8) & 255) / 255,
+        b: (value & 255) / 255
+      };
+    }
+
+    function pdfRgb(hex) {
+      const value = hexToRgb(hex);
+      return rgb(value.r, value.g, value.b);
+    }
+
+    function hexToRgba(hex, alpha) {
+      const rgbValue = hexToRgb(hex);
+      return `rgba(${Math.round(rgbValue.r * 255)}, ${Math.round(rgbValue.g * 255)}, ${Math.round(rgbValue.b * 255)}, ${alpha})`;
+    }
+
+    function pdfCoords(page, x, y, height = 0) {
+      const pageHeight = page.getHeight();
+      return { x, y: pageHeight - y - height };
+    }
+
+    async function exportPdf() {
+      if (!state.bytes) return;
+      setStatus("Exporting PDF...");
+      const doc = await PDFDocument.load(state.bytes.slice(0));
+      const out = await PDFDocument.create();
+      const helvetica = await out.embedFont(StandardFonts.Helvetica);
+
+      for (const sourcePageNumber of state.pageOrder) {
+        if (state.deletedPages.has(sourcePageNumber)) continue;
+        const [copied] = await out.copyPages(doc, [sourcePageNumber - 1]);
+        const rotation = state.pageRotations[sourcePageNumber] || 0;
+        if (rotation) copied.setRotation(degrees(rotation));
+        out.addPage(copied);
+
+        for (const ann of state.annotations[sourcePageNumber] || []) {
+          if (ann.type === "text" && ann.text.trim()) {
+            const fontSize = ann.fontSize;
+            const at = pdfCoords(copied, ann.x, ann.y, fontSize);
+            copied.drawText(ann.text, {
+              x: at.x,
+              y: at.y,
+              size: fontSize,
+              font: helvetica,
+              color: pdfRgb(ann.color),
+              lineHeight: fontSize * 1.2
+            });
+          }
+
+          if (ann.type === "rect") {
+            const x = Math.min(ann.x, ann.x2);
+            const y = Math.min(ann.y, ann.y2);
+            const width = Math.abs(ann.x2 - ann.x);
+            const height = Math.abs(ann.y2 - ann.y);
+            const at = pdfCoords(copied, x, y, height);
+            if (ann.typeName === "box") {
+              copied.drawRectangle({
+                x: at.x,
+                y: at.y,
+                width,
+                height,
+                borderWidth: ann.strokeWidth,
+                borderColor: pdfRgb(ann.color)
+              });
+            } else {
+              copied.drawRectangle({
+                x: at.x,
+                y: at.y,
+                width,
+                height,
+                color: pdfRgb(ann.color),
+                opacity: ann.typeName === "highlight" ? 0.32 : 1
+              });
+            }
+          }
+
+          if (ann.type === "path") {
+            for (let index = 1; index < ann.points.length; index += 1) {
+              const start = ann.points[index - 1];
+              const end = ann.points[index];
+              copied.drawLine({
+                start: pdfCoords(copied, start.x, start.y),
+                end: pdfCoords(copied, end.x, end.y),
+                thickness: ann.strokeWidth,
+                color: pdfRgb(ann.color),
+                opacity: 0.92
+              });
+            }
+          }
+        }
+      }
+
+      const exported = await out.save();
+      const blob = new Blob([exported], { type: "application/pdf" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = state.fileName.replace(/\.pdf$/i, "") + "-edited.pdf";
+      link.click();
+      URL.revokeObjectURL(link.href);
+      setStatus("Export complete.");
+    }
+
+    els.openFile.addEventListener("click", () => els.fileInput.click());
+    els.dropOpen.addEventListener("click", () => els.fileInput.click());
+    els.fileInput.addEventListener("change", (event) => {
+      const file = event.target.files?.[0];
+      if (file) loadPdf(file).catch((error) => setStatus(error.message));
+    });
+
+    ["dragenter", "dragover"].forEach((name) => {
+      els.dropzone.addEventListener(name, (event) => {
+        event.preventDefault();
+        els.dropzone.classList.add("dragging");
+      });
+    });
+    ["dragleave", "drop"].forEach((name) => {
+      els.dropzone.addEventListener(name, (event) => {
+        event.preventDefault();
+        els.dropzone.classList.remove("dragging");
+      });
+    });
+    els.dropzone.addEventListener("drop", (event) => {
+      const file = Array.from(event.dataTransfer.files).find((item) => item.type === "application/pdf");
+      if (file) loadPdf(file).catch((error) => setStatus(error.message));
+    });
+
+    document.querySelectorAll("[data-tool]").forEach((button) => {
+      button.addEventListener("click", () => setTool(button.dataset.tool));
+    });
+
+    document.querySelectorAll("[data-color]").forEach((button) => {
+      button.style.color = button.dataset.color;
+      button.addEventListener("click", () => {
+        els.color.value = button.dataset.color;
+      });
+    });
+
+    els.strokeWidth.addEventListener("input", () => {
+      els.strokeLabel.textContent = els.strokeWidth.value;
+    });
+
+    els.zoom.addEventListener("change", () => {
+      state.scale = Number(els.zoom.value);
+      renderPage();
+    });
+    els.zoomIn.addEventListener("click", () => {
+      const options = Array.from(els.zoom.options).map((option) => Number(option.value));
+      const next = options.find((value) => value > state.scale) || options.at(-1);
+      state.scale = next;
+      els.zoom.value = String(next);
+      renderPage();
+    });
+    els.zoomOut.addEventListener("click", () => {
+      const options = Array.from(els.zoom.options).map((option) => Number(option.value)).reverse();
+      const next = options.find((value) => value < state.scale) || options.at(-1);
+      state.scale = next;
+      els.zoom.value = String(next);
+      renderPage();
+    });
+
+    els.overlay.addEventListener("pointerdown", (event) => {
+      if (!state.pdf) return;
+      const point = eventPoint(event);
+      state.selectedId = "";
+      if (state.tool === "select") {
+        renderAnnotations();
+        return;
+      }
+      if (state.tool === "text") {
+        addText(point.x, point.y);
+        return;
+      }
+      if (state.tool === "pen") beginPath(point.x, point.y);
+      if (["highlight", "box", "redact"].includes(state.tool)) beginRect(point.x, point.y, state.tool);
+      els.overlay.setPointerCapture(event.pointerId);
+    });
+
+    els.overlay.addEventListener("pointermove", (event) => {
+      if (!state.drawing) return;
+      const point = eventPoint(event);
+      if (state.drawing.type === "path") {
+        state.drawing.points.push(point);
+      } else {
+        state.drawing.x2 = point.x;
+        state.drawing.y2 = point.y;
+      }
+      renderAnnotations();
+    });
+
+    els.overlay.addEventListener("pointerup", () => {
+      if (!state.drawing) return;
+      const ann = state.drawing;
+      state.drawing = null;
+      if (ann.type === "rect" && Math.abs(ann.x2 - ann.x) < 4 && Math.abs(ann.y2 - ann.y) < 4) {
+        state.annotations[state.page] = pageAnnotations().filter((item) => item.id !== ann.id);
+      }
+      renderAnnotations();
+      renderThumbs();
+    });
+
+    els.undo.addEventListener("click", restoreHistory);
+    els.deleteSelected.addEventListener("click", () => {
+      if (!state.selectedId) return;
+      saveHistory();
+      state.annotations[state.page] = pageAnnotations().filter((ann) => ann.id !== state.selectedId);
+      state.selectedId = "";
+      renderAnnotations();
+      renderThumbs();
+    });
+    els.clearPage.addEventListener("click", () => {
+      if (!pageAnnotations().length) return;
+      saveHistory();
+      state.annotations[state.page] = [];
+      state.selectedId = "";
+      renderAnnotations();
+      renderThumbs();
+    });
+
+    els.rotatePage.addEventListener("click", () => {
+      if (!state.pdf) return;
+      saveHistory();
+      state.pageRotations[state.page] = ((state.pageRotations[state.page] || 0) + 90) % 360;
+      renderThumbs();
+      renderPage();
+    });
+
+    els.toggleDelete.addEventListener("click", () => {
+      if (!state.pdf) return;
+      saveHistory();
+      if (state.deletedPages.has(state.page)) state.deletedPages.delete(state.page);
+      else state.deletedPages.add(state.page);
+      renderThumbs();
+    });
+
+    els.exportPdf.addEventListener("click", () => {
+      exportPdf().catch((error) => setStatus(error.message));
+    });
+
+    window.addEventListener("keydown", (event) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z") {
+        event.preventDefault();
+        restoreHistory();
+      }
+      if ((event.key === "Backspace" || event.key === "Delete") && state.selectedId && document.activeElement?.contentEditable !== "true") {
+        event.preventDefault();
+        els.deleteSelected.click();
+      }
+    });
+  </script>
+</body>
+</html>
